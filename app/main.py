@@ -1,4 +1,5 @@
 from fastapi import FastAPI
+from sqlalchemy import text
 from apscheduler.schedulers.background import BackgroundScheduler
 from app.consistency import check_consistency
 from app.database import (
@@ -54,13 +55,33 @@ def home():
     }
 
 
+
 @app.get("/health")
 def health():
-    return {
-        "status": "healthy",
-        "source_database": "connected",
-        "reporting_database": "connected"
-    }
+    try:
+        with source_engine.connect() as connection:
+            connection.execute(text("SELECT 1"))
+
+        with reporting_engine.connect() as connection:
+            connection.execute(text("SELECT 1"))
+
+        return {
+            "status": "healthy",
+            "source_database": "connected",
+            "reporting_database": "connected"
+        }
+
+    except Exception as e:
+        from fastapi import HTTPException
+
+        raise HTTPException(
+            status_code=503,
+            detail={
+                "status": "unhealthy",
+                "message": str(e)
+            }
+        )
+
 
 @app.get("/consistency")
 def consistency_api():
